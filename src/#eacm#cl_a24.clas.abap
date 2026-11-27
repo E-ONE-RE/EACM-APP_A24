@@ -170,6 +170,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 
   ENDMETHOD.
 
+
   METHOD get_bp_api.
 
     IF mo_api_bp IS NOT BOUND.
@@ -179,6 +180,8 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     ro_api = mo_api_bp.
 
   ENDMETHOD.
+
+
   METHOD get_acc_api.
 
     IF mo_api_acc IS NOT BOUND.
@@ -189,6 +192,8 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     ro_api = mo_api_acc.
 
   ENDMETHOD.
+
+
   METHOD get_items.
     "segno i record come IN_PROGRESS per fare in modo che un JOB sovrapposto possa estrarlo e lavorarlo
     "Solo i record RECEIVED e WAIT sono da elaborare
@@ -788,6 +793,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     e_comm-vkorg = i_record-vkorg.
     e_comm-zcdaz = i_record-vrtnr.
     e_comm-kndnr = i_record-kndnr.
+    e_comm-ecc_customer = i_record-ecc_customer.
     e_comm-fkdat = i_record-dtfat.
     e_comm-fkart = i_record-fkart.
     e_comm-belnr = i_record-nfat.
@@ -808,7 +814,10 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 *            DATA(lo_api) = NEW /eacm/cl_api_business_partner( ).
             DATA(lo_api) = get_bp_api( ).
             DATA(ls_address) = lo_api->read_with_addresses( i_record-kndnr ).
-            DATA(ls_tax) = lo_api->read_with_tax_numbers( i_record-kndnr ).
+            TRY.
+                DATA(ls_tax) = lo_api->read_with_tax_numbers( i_record-kndnr ).
+              CATCH /eacm/cx_api_error ##NO_HANDLER.
+            ENDTRY.
             IF ls_address IS NOT INITIAL.
               DATA ls_bp_cache TYPE /eacm/bp_cache.
               ls_bp_cache-business_partner = i_record-kndnr.
@@ -824,26 +833,29 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 *              ls_bp_cache-stcd1 = .
               ls_bp_cache-last_change_date = ls_address-bp-last_change_date.
               "/TAX
-              ls_bp_cache-stceg = ls_tax-vat_number.
-              ls_bp_cache-stcd1 = ls_tax-tax_code.
-              LOOP AT ls_tax-tax_numbers INTO DATA(ls_tax_number).
-                CASE ls_tax_number-tax_type+2(1).
-                  WHEN '0'.
-                    IF ls_tax-vat_number IS INITIAL.
-                      ls_bp_cache-stceg = ls_tax_number-tax_number.
-                    ENDIF.
-                  WHEN '1'.
-                    IF ls_tax-tax_code IS INITIAL.
-                      ls_bp_cache-stcd1 = ls_tax_number-tax_number.
-                    ENDIF.
-                  WHEN '2'.
-                    ls_bp_cache-stcd2 = ls_tax_number-tax_number.
-                ENDCASE.
-              ENDLOOP.
-              IF ls_bp_cache-stcd1 IS INITIAL.
-                ls_bp_cache-stcd1 = ls_bp_cache-stceg.
+              IF ls_tax IS NOT INITIAL.
+                ls_bp_cache-stceg = ls_tax-vat_number.
+                ls_bp_cache-stcd1 = ls_tax-tax_code.
+                LOOP AT ls_tax-tax_numbers INTO DATA(ls_tax_number).
+                  CASE ls_tax_number-tax_type+2(1).
+                    WHEN '0'.
+                      IF ls_tax-vat_number IS INITIAL.
+                        ls_bp_cache-stceg = ls_tax_number-tax_number.
+                      ENDIF.
+                    WHEN '1'.
+                      IF ls_tax-tax_code IS INITIAL.
+                        ls_bp_cache-stcd1 = ls_tax_number-tax_number.
+                      ENDIF.
+                    WHEN '2'.
+                      ls_bp_cache-stcd2 = ls_tax_number-tax_number.
+                  ENDCASE.
+                ENDLOOP.
+                IF ls_bp_cache-stcd1 IS INITIAL.
+                  ls_bp_cache-stcd1 = ls_bp_cache-stceg.
+                ENDIF.
               ENDIF.
               "\TAX
+              ls_bp_cache-ecc_customer = i_record-ecc_customer.
               INSERT /eacm/bp_cache FROM  @ls_bp_cache.
             ENDIF.
           CATCH /eacm/cx_api_error INTO DATA(lx).
@@ -924,7 +936,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     WHERE zcdaz = @ls_zprdo-zcdaz
     INTO @DATA(ls_zpraa).
     IF sy-subrc <> 0.
-      IF ls_zprdo-zcdaz = '0011323582'.
+      IF ls_zprdo-zcdaz = '0011232000'. "Agente dummy
         MESSAGE i008(/eacm/a24) WITH ls_zprdo-zcdaz INTO DATA(lv_msg).
         UPDATE /eacm/a24logi
         SET status = @c_i_notrelevant,
@@ -1006,18 +1018,23 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     lo_api_map->close( ).
 *\  Documento da Sender
 
+    "Codice della Filiale in caso di gruppo d'acquisto
+    ls_zprdo-kunrg = i_comm-kndnr.
     SELECT COUNT( * )
      FROM /eacm/bp_cache
      WHERE business_partner = @i_comm-kndnr.
-    IF sy-subrc = 0.
-      "Codice della Filiale in caso di gruppo d'acquisto
-      ls_zprdo-kunrg = i_comm-kndnr.
-    ELSE.
+    IF sy-subrc <> 0.
+*      "Codice della Filiale in caso di gruppo d'acquisto
+*      ls_zprdo-kunrg = i_comm-kndnr.
+*    ELSE.
       TRY.
 *          DATA(lo_api) = NEW /eacm/cl_api_business_partner( ).
           DATA(lo_api) = get_bp_api( ).
           DATA(ls_address) = lo_api->read_with_addresses( i_comm-kndnr ).
-          DATA(ls_tax) = lo_api->read_with_tax_numbers( i_comm-kndnr ).
+          TRY.
+              DATA(ls_tax) = lo_api->read_with_tax_numbers( i_comm-kndnr ).
+            CATCH /eacm/cx_api_error ##NO_HANDLER.
+          ENDTRY.
           IF ls_address IS NOT INITIAL.
             DATA ls_bp_cache TYPE /eacm/bp_cache.
             ls_bp_cache-business_partner = ls_address-bp-business_partner.
@@ -1033,50 +1050,54 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 *              ls_bp_cache-stcd1 = .
             ls_bp_cache-last_change_date = ls_address-bp-last_change_date.
             "/TAX
-            ls_bp_cache-stceg = ls_tax-vat_number.
-            ls_bp_cache-stcd1 = ls_tax-tax_code.
-            LOOP AT ls_tax-tax_numbers INTO DATA(ls_tax_number).
-              CASE ls_tax_number-tax_type+2(1).
-                WHEN '0'.
-                  IF ls_tax-vat_number IS INITIAL.
-                    ls_bp_cache-stceg = ls_tax_number-tax_number.
-                  ENDIF.
-                WHEN '1'.
-                  IF ls_tax-tax_code IS INITIAL.
-                    ls_bp_cache-stcd1 = ls_tax_number-tax_number.
-                  ENDIF.
-                WHEN '2'.
-                  ls_bp_cache-stcd2 = ls_tax_number-tax_number.
-              ENDCASE.
-            ENDLOOP.
-            IF ls_bp_cache-stcd1 IS INITIAL.
-              ls_bp_cache-stcd1 = ls_bp_cache-stceg.
+            IF ls_tax IS NOT INITIAL.
+              ls_bp_cache-stceg = ls_tax-vat_number.
+              ls_bp_cache-stcd1 = ls_tax-tax_code.
+              LOOP AT ls_tax-tax_numbers INTO DATA(ls_tax_number).
+                CASE ls_tax_number-tax_type+2(1).
+                  WHEN '0'.
+                    IF ls_tax-vat_number IS INITIAL.
+                      ls_bp_cache-stceg = ls_tax_number-tax_number.
+                    ENDIF.
+                  WHEN '1'.
+                    IF ls_tax-tax_code IS INITIAL.
+                      ls_bp_cache-stcd1 = ls_tax_number-tax_number.
+                    ENDIF.
+                  WHEN '2'.
+                    ls_bp_cache-stcd2 = ls_tax_number-tax_number.
+                ENDCASE.
+              ENDLOOP.
+              IF ls_bp_cache-stcd1 IS INITIAL.
+                ls_bp_cache-stcd1 = ls_bp_cache-stceg.
+              ENDIF.
             ENDIF.
             "\TAX
+            ls_bp_cache-ecc_customer = i_comm-ecc_customer.
             INSERT /eacm/bp_cache FROM  @ls_bp_cache.
-            ls_zprdo-kunrg = i_comm-kndnr.
-          ELSE.
-            "Customer &1 not found"
-            MESSAGE e011(/eacm/a24) WITH i_comm-kndnr INTO lv_msg.
-            UPDATE /eacm/a24logi
-            SET status = @c_i_error,
-            message = @lv_msg
-            WHERE requestid = @i_item-requestid
-            AND zlineno = @i_item-zlineno.
-            commit_if_requested( ).
-            RETURN.
+*            ls_zprdo-kunrg = i_comm-kndnr.
+*          ELSE.
+*            "Customer &1 not found"
+*            MESSAGE e011(/eacm/a24) WITH i_comm-kndnr INTO lv_msg.
+*            UPDATE /eacm/a24logi
+*            SET status = @c_i_error,
+*            message = @lv_msg
+*            WHERE requestid = @i_item-requestid
+*            AND zlineno = @i_item-zlineno.
+*            commit_if_requested( ).
+*              RETURN.
           ENDIF.
         CATCH /eacm/cx_api_error INTO DATA(lx).
           msg = lx->get_text( ).
       ENDTRY.
     ENDIF.
+    ls_zprdo-ecc_customer = i_comm-ecc_customer.
 
     "Valuta
     SELECT SINGLE FROM /eacm/t001
     FIELDS waers
     WHERE bukrs = @ls_zprdo-bukrs
     INTO @ls_zprdo-z_zwaer.
-    ls_zprdo-zwaer = i_comm-waers.
+    ls_zprdo-zwaer = ls_zprdo-waerk = i_comm-waers.
 
 *    vn_foreign_factor = ca_foreign_factor.   "100 -> Due decimali
     DATA(vn_foreign_factor) = 100.
@@ -1285,7 +1306,6 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     WHERE vbtyp = @i_prdo-vbtyp
     AND zsegn = '-1'.
     IF sy-subrc NE 0.
-      ls_prmon-zprovv *= -1.
       ls_prmon-zprovv *= -1.
       ls_prmon-zimpncre  *= -1.
       ls_prmon-zimpfatt  *= -1.
@@ -1622,16 +1642,19 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+
   METHOD process_request.
     mv_commit = i_commit.
     process( i_requestid ).
   ENDMETHOD.
+
 
   METHOD commit_if_requested.
     IF mv_commit = abap_true.
       COMMIT WORK AND WAIT.
     ENDIF.
   ENDMETHOD.
+
 
   METHOD process.
     TRY.
@@ -1792,5 +1815,4 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 
 
   ENDMETHOD.
-
 ENDCLASS.

@@ -60,7 +60,10 @@ CLASS /eacm/cl_a24_mail DEFINITION
 
 ENDCLASS.
 
-CLASS /eacm/cl_a24_mail IMPLEMENTATION.
+
+
+CLASS /EACM/CL_A24_MAIL IMPLEMENTATION.
+
 
   METHOD read_config.
 
@@ -298,5 +301,4 @@ CLASS /eacm/cl_a24_mail IMPLEMENTATION.
       |</body></html>|.
 
   ENDMETHOD.
-
 ENDCLASS.

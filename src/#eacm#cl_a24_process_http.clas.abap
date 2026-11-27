@@ -31,7 +31,9 @@ CLASS /eacm/cl_a24_process_http DEFINITION
 ENDCLASS.
 
 
-CLASS /eacm/cl_a24_process_http IMPLEMENTATION.
+
+CLASS /EACM/CL_A24_PROCESS_HTTP IMPLEMENTATION.
+
 
   METHOD if_http_service_extension~handle_request.
 
@@ -229,5 +231,4 @@ CLASS /eacm/cl_a24_process_http IMPLEMENTATION.
     io_response->set_text( lv_json ).
 
   ENDMETHOD.
-
 ENDCLASS.

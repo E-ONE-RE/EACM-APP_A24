@@ -59,13 +59,17 @@ CLASS lhc_Header IMPLEMENTATION.
       WITH CORRESPONDING #( keys )
       RESULT DATA(lt_headers).
 
+*    result = VALUE #(
+*      FOR ls_header IN lt_headers
+*      ( %tky = ls_header-%tky
+*        %action-ResetForReprocessing = COND #(
+*          WHEN ls_header-Status = /eacm/cl_a24=>c_h_inprogress
+*          THEN if_abap_behv=>fc-o-disabled
+*          ELSE if_abap_behv=>fc-o-enabled ) ) ).
     result = VALUE #(
       FOR ls_header IN lt_headers
       ( %tky = ls_header-%tky
-        %action-ResetForReprocessing = COND #(
-          WHEN ls_header-Status = /eacm/cl_a24=>c_h_inprogress
-          THEN if_abap_behv=>fc-o-disabled
-          ELSE if_abap_behv=>fc-o-enabled ) ) ).
+        %action-ResetForReprocessing = if_abap_behv=>fc-o-enabled ) ).
 
   ENDMETHOD.
 
@@ -333,20 +337,20 @@ CLASS lhc_Header IMPLEMENTATION.
 
     LOOP AT lt_headers INTO DATA(ls_header).
 
-      IF ls_header-Status = /eacm/cl_a24=>c_h_inprogress.
-        APPEND VALUE #(
-          %tky        = ls_header-%tky
-          %fail-cause = if_abap_behv=>cause-unspecific )
-          TO failed-Header.
-
-        APPEND VALUE #(
-          %tky = ls_header-%tky
-          %msg = new_message_with_text(
-            severity = if_abap_behv_message=>severity-error
-            text     = `La richiesta è attualmente in elaborazione.` ) )
-          TO reported-Header.
-        CONTINUE.
-      ENDIF.
+*      IF ls_header-Status = /eacm/cl_a24=>c_h_inprogress.
+*        APPEND VALUE #(
+*          %tky        = ls_header-%tky
+*          %fail-cause = if_abap_behv=>cause-unspecific )
+*          TO failed-Header.
+*
+*        APPEND VALUE #(
+*          %tky = ls_header-%tky
+*          %msg = new_message_with_text(
+*            severity = if_abap_behv_message=>severity-error
+*            text     = `La richiesta è attualmente in elaborazione.` ) )
+*          TO reported-Header.
+*        CONTINUE.
+*      ENDIF.
 
       INSERT ls_header-Requestid
         INTO TABLE gt_reprocess_requestids.
@@ -653,23 +657,23 @@ CLASS lsc_I_A24LOGH IMPLEMENTATION.
 
       UPDATE /eacm/a24logh
         SET status = @lv_received
-        WHERE requestid = @lv_requestid
-          AND status <> @lv_processing.
-
-      IF sy-dbcnt = 0.
-        APPEND VALUE #(
-          %tky        = VALUE #( Requestid = lv_requestid )
-          %fail-cause = if_abap_behv=>cause-unspecific )
-          TO failed-header.
-
-        APPEND VALUE #(
-          %tky = VALUE #( Requestid = lv_requestid )
-          %msg = new_message_with_text(
-            severity = if_abap_behv_message=>severity-error
-            text = `La richiesta e' stata acquisita da un'altra elaborazione.` ) )
-          TO reported-header.
-        CONTINUE.
-      ENDIF.
+        WHERE requestid = @lv_requestid.
+*          AND status <> @lv_processing.
+*
+*      IF sy-dbcnt = 0.
+*        APPEND VALUE #(
+*          %tky        = VALUE #( Requestid = lv_requestid )
+*          %fail-cause = if_abap_behv=>cause-unspecific )
+*          TO failed-header.
+*
+*        APPEND VALUE #(
+*          %tky = VALUE #( Requestid = lv_requestid )
+*          %msg = new_message_with_text(
+*            severity = if_abap_behv_message=>severity-error
+*            text = `La richiesta e' stata acquisita da un'altra elaborazione.` ) )
+*          TO reported-header.
+*        CONTINUE.
+*      ENDIF.
 
       UPDATE /eacm/a24logi
         SET status  = @lv_received,

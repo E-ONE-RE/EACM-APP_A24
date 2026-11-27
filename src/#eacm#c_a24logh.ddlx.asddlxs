@@ -40,7 +40,7 @@ annotate entity /EACM/C_A24LOGH with
 
   @UI.lineItem: [{ position: 15, label: 'File name' }]
   @UI.identification: [{ position: 15, label: 'File name' }]
-  //      @UI.selectionField: [{ position: 15 }]
+  @UI.selectionField: [{ position: 15 }]
   Filename;
   @UI.lineItem: [{
     position: 30, label: 'Stato',
