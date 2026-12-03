@@ -877,7 +877,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     e_comm-bsark = i_record-bsark.
     e_comm-waers = i_record-waerl.
 
-    IF  e_comm-blart EQ 'RG'.
+    IF  e_comm-blart EQ 'RG' or e_comm-blart EQ 'YG'.
       e_comm-netw2_segno = e_comm-iprov_segno = '-'.
     ENDIF.
 
@@ -1327,6 +1327,8 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
       ls_pragepg-zimpncre += ls_prmon-zimpncre.
       ls_pragepg-zimpndeb += ls_prmon-zimpndeb.
       ls_pragepg-zprovv += ls_prmon-zprovv.
+    ELSE.
+      ls_pragepg = ls_prmon.
     ENDIF.
 
 *    "salvo il progressivo sul DB. Il record viene aggiunto o modificato
