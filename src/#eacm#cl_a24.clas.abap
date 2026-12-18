@@ -815,6 +815,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
             DATA(lo_api) = get_bp_api( ).
             DATA(ls_address) = lo_api->read_with_addresses( i_record-kndnr ).
             TRY.
+                lo_api->close( ). lo_api = get_bp_api( ).
                 DATA(ls_tax) = lo_api->read_with_tax_numbers( i_record-kndnr ).
               CATCH /eacm/cx_api_error ##NO_HANDLER.
             ENDTRY.
@@ -823,6 +824,9 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
               ls_bp_cache-business_partner = i_record-kndnr.
               ls_bp_cache-first_name = ls_address-bp-first_name.
               ls_bp_cache-last_name = ls_address-bp-last_name.
+              IF ls_bp_cache-first_name IS INITIAL AND ls_bp_cache-last_name IS INITIAL AND ls_address-bp-business_partner_name IS NOT INITIAL.
+                ls_bp_cache-first_name  = ls_address-bp-business_partner_name.
+              ENDIF.
               ls_bp_cache-land1 = ls_address-addresses[ 1 ]-country.
               ls_bp_cache-city = ls_address-addresses[ 1 ]-city_name.
               ls_bp_cache-post_code = ls_address-addresses[ 1 ]-postal_code.
@@ -832,6 +836,16 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 *              ls_bp_cache-stceg = ls_address-bp-.
 *              ls_bp_cache-stcd1 = .
               ls_bp_cache-last_change_date = ls_address-bp-last_change_date.
+
+              LOOP AT ls_address-identification INTO DATA(ls_identification)
+                WHERE bpidentificationtype(3) = 'ZCU'. "Cliente
+                IF strlen( ls_identification-bpidentificationnumber ) > 4.
+                  IF ls_identification-bpidentificationnumber(4) = '0011'.
+                    ls_bp_cache-ecc_customer = ls_identification-bpidentificationnumber.
+                  ENDIF.
+                ENDIF.
+              ENDLOOP.
+
               "/TAX
               IF ls_tax IS NOT INITIAL.
                 ls_bp_cache-stceg = ls_tax-vat_number.
@@ -855,7 +869,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
                 ENDIF.
               ENDIF.
               "\TAX
-              ls_bp_cache-ecc_customer = i_record-ecc_customer.
+*              ls_bp_cache-ecc_customer = i_record-ecc_customer.
               INSERT /eacm/bp_cache FROM  @ls_bp_cache.
             ENDIF.
           CATCH /eacm/cx_api_error INTO DATA(lx).
@@ -877,7 +891,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     e_comm-bsark = i_record-bsark.
     e_comm-waers = i_record-waerl.
 
-    IF  e_comm-blart EQ 'RG' or e_comm-blart EQ 'YG'.
+    IF  e_comm-blart EQ 'RG' OR e_comm-blart EQ 'YG'.
       e_comm-netw2_segno = e_comm-iprov_segno = '-'.
     ENDIF.
 
@@ -1032,6 +1046,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
           DATA(lo_api) = get_bp_api( ).
           DATA(ls_address) = lo_api->read_with_addresses( i_comm-kndnr ).
           TRY.
+              lo_api->close( ). lo_api = get_bp_api( ).
               DATA(ls_tax) = lo_api->read_with_tax_numbers( i_comm-kndnr ).
             CATCH /eacm/cx_api_error ##NO_HANDLER.
           ENDTRY.
@@ -1040,6 +1055,9 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
             ls_bp_cache-business_partner = ls_address-bp-business_partner.
             ls_bp_cache-first_name = ls_address-bp-first_name.
             ls_bp_cache-last_name = ls_address-bp-last_name.
+            IF ls_bp_cache-first_name IS INITIAL AND ls_bp_cache-last_name IS INITIAL AND ls_address-bp-business_partner_name IS NOT INITIAL.
+              ls_bp_cache-first_name  = ls_address-bp-business_partner_name.
+            ENDIF.
             ls_bp_cache-land1 = ls_address-addresses[ 1 ]-country.
             ls_bp_cache-city = ls_address-addresses[ 1 ]-city_name.
             ls_bp_cache-post_code = ls_address-addresses[ 1 ]-postal_code.
@@ -1049,6 +1067,16 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
 *              ls_bp_cache-stceg = ls_address-bp-.
 *              ls_bp_cache-stcd1 = .
             ls_bp_cache-last_change_date = ls_address-bp-last_change_date.
+
+            LOOP AT ls_address-identification INTO DATA(ls_identification)
+              WHERE bpidentificationtype(3) = 'ZCU'. "Cliente
+              IF strlen( ls_identification-bpidentificationnumber ) > 4.
+                IF ls_identification-bpidentificationnumber(4) = '0011'.
+                  ls_bp_cache-ecc_customer = ls_identification-bpidentificationnumber.
+                ENDIF.
+              ENDIF.
+            ENDLOOP.
+
             "/TAX
             IF ls_tax IS NOT INITIAL.
               ls_bp_cache-stceg = ls_tax-vat_number.
@@ -1072,7 +1100,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
               ENDIF.
             ENDIF.
             "\TAX
-            ls_bp_cache-ecc_customer = i_comm-ecc_customer.
+*            ls_bp_cache-ecc_customer = i_comm-ecc_customer.
             INSERT /eacm/bp_cache FROM  @ls_bp_cache.
 *            ls_zprdo-kunrg = i_comm-kndnr.
 *          ELSE.
@@ -1305,7 +1333,7 @@ CLASS /eacm/cl_a24 IMPLEMENTATION.
     FROM /eacm/zpr48
     WHERE vbtyp = @i_prdo-vbtyp
     AND zsegn = '-1'.
-    IF sy-subrc NE 0.
+    IF sy-subrc = 0.
       ls_prmon-zprovv *= -1.
       ls_prmon-zimpncre  *= -1.
       ls_prmon-zimpfatt  *= -1.

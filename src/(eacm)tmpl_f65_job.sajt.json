@@ -1,0 +1,19 @@
+{
+  "formatVersion": "1",
+  "header": {
+    "description": "Contabilizzazione facsimile",
+    "originalLanguage": "en",
+    "abapLanguageVersion": "cloudDevelopment"
+  },
+  "generalInformation": {
+    "catalogName": "/EACM/F65_JOB"
+  },
+  "parameters": {
+    "singleValueParameters": [
+      {
+        "name": "GV_TOLLERANZA",
+        "value": ""
+      }
+    ]
+  }
+}
